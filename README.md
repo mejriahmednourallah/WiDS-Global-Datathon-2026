@@ -1,5 +1,9 @@
 # WiDS Global Datathon 2026 — Wildfire Evacuation Zone Prediction
 
+> 🔗 **Competition**: [Kaggle — WiDS Global Datathon 2026](https://www.kaggle.com/competitions/WiDSWorldWide_GlobalDathon26)  
+> 📊 **Submissions**: [My Kaggle Submissions](https://www.kaggle.com/competitions/WiDSWorldWide_GlobalDathon26/submissions)  
+> 📓 **GitHub Repo**: [github.com/mejriahmednourallah/WiDS-Global-Datathon-2026](https://github.com/mejriahmednourallah/WiDS-Global-Datathon-2026)
+
 > **Current Best Score**: AUC **0.96144** (Public) / **0.95091** (Private)  
 > Target Top 50: AUC ≥ 0.9666 (+0.0052 gap)
 
