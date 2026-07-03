@@ -1,0 +1,24 @@
+# Data files (Kaggle competition, don't commit)
+data/*.csv
+data/*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Submissions
+submissions/*.csv
+
+# IDE
+.vscode/
+.dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Keep structure
+!data/.gitkeep
+!submissions/.gitkeep
