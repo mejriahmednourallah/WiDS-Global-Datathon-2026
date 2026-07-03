@@ -1,7 +1,7 @@
 # WiDS Global Datathon 2026 — Wildfire Evacuation Zone Prediction
 
-> **Current Best Score**: AUC **0.95990** (Public) / **0.95091** (Private)  
-> Target Top 50: AUC ≥ 0.9666
+> **Current Best Score**: AUC **0.96144** (Public) / **0.95091** (Private)  
+> Target Top 50: AUC ≥ 0.9666 (+0.0052 gap)
 
 ---
 
@@ -48,13 +48,16 @@ Predict the probability a wildfire reaches within 5 km of an evacuation zone cen
   2. RSF survival extraction broken — all predictions 0.5
 - **Score**: Not submitted
 
-### V5 — Bug-Fixed Enhanced (Current)
+### V5 — Bug-Fixed Enhanced ✅ (Submitted)
 - Fixes V4's swapped args + RSF extraction
-- Combines V3's proven model pipeline + V4's AUC optimization
-- Pseudo-label augmentation using RSF soft labels
-- Platt calibration per horizon
-- Per-horizon AUC-maximizing ensemble weights
-- **Status**: Running
+- 7 models: RSF, GBS, XGBoost, LightGBM, Cox PH, GradientBoosting, Pseudo-labels
+- Fast greedy ensemble weights (replaced slow Nelder-Mead)
+  - h=12h: GBS 70%, RSF 15%, Cox 15% → AUC 0.9785
+  - h=24h: GB 100% → AUC 0.9910
+  - h=48h: GB 60%, RSF 30%, GBS 10% → AUC 0.9988
+  - h=72h: RSF 100% → AUC 1.0000
+- Platt calibration per horizon → OOF LL 0.0711
+- **Score**: AUC **0.96144** Public / **0.94515** Private 🥇
 
 ---
 
@@ -108,9 +111,25 @@ pip install -r requirements.txt
 
 ---
 
+## OOF Model Performance (V5)
+
+| Model | AUC | Log-Loss | Notes |
+|---|---|---|---|
+| RSF | 0.9910 | 0.0789 | Best single model overall |
+| GBS | 0.9913 | 0.1257 | Best single model overall |
+| Cox PH | 0.9879 | 0.1968 | Survival-native |
+| GB (sklearn) | 0.9859 | 0.1345 | Dominates h=24h (100% weight) |
+| Pseudo-labels | 0.9846 | 0.1237 | RSF soft-labels for censored |
+| XGBoost | 0.9788 | 0.1521 | Per-horizon AUC optimized |
+| LightGBM | 0.9739 | 0.4511 | Per-horizon AUC optimized |
+| **V5 Ensemble** | **0.9921** | **0.0711** | Greedy weighted + Platt calibrated |
+
+---
+
 ## Submission History
 
 | # | File | Score (Public) | Score (Private) | Description |
 |---|---|---|---|---|
-| 1 | `submission_v2_stack.csv` | **0.95990** | **0.95091** | V2 stacking ensemble |
-| 2 | `submission_v5_fixed.csv` | TBD | TBD | V5 bug-fixed enhanced |
+| 1 | `submission_v2_stack.csv` | 0.95990 | **0.95091** | V2 stacking ensemble |
+| 2 | `submission_v4_auc.csv` | 0.94943 | 0.94433 | V4 AUC-weighted (buggy eval) |
+| 3 | `submission_v5_fixed.csv` | **0.96144** 🥇 | 0.94515 | V5 greedy ensemble + Platt calibration |

@@ -38,7 +38,6 @@ except ImportError:
 
 import xgboost as xgb
 import lightgbm as lgb
-from scipy.optimize import minimize
 from scipy.special import expit, logit
 
 warnings.filterwarnings('ignore')
@@ -522,40 +521,48 @@ for name in names:
     print(f"  {name:5s}: AUC={ma:.4f} [{', '.join(f'{a:.3f}' for a in pa)}]  LL={ml:.4f}")
 
 
-# ─── AUC-OPTIMIZED ENSEMBLE WEIGHTS ──────────────────────────────────────────
+# ─── FAST GREEDY ENSEMBLE WEIGHTS ────────────────────────────────────────────
+# Replaces slow Nelder-Mead (which stalls like V3) with fast greedy + grid search
 print("\n" + "="*70)
-print("AUC-optimized ensemble weights (per-horizon):")
-
-def neg_ens_auc(w, oof_list, j):
-    h = HORIZONS[j]
-    y_h = make_labels(y_time, y_event, h)
-    w = np.abs(w) / (np.abs(w).sum() + 1e-9)
-    pred = sum(wi * o[:, j] for wi, o in zip(w, oof_list))
-    return -safe_auc(y_h, pred)
+print("Fast greedy ensemble weights (per-horizon):")
 
 o_list = [oofs[n] for n in names]
 t_list = [tests[n] for n in names]
 
+# Greedy: try each model solo, then add best-mixing second, etc.
 best_w = []
 for j, h in enumerate(HORIZONS):
-    best_auc_val = -np.inf
-    best_weights = np.ones(len(names)) / len(names)
+    y_h = make_labels(y_time, y_event, h)
     
-    for trial in range(20):
-        np.random.seed(trial * 41 + j * 13)
-        w0 = np.random.dirichlet(np.ones(len(names)) * 2)
-        res = minimize(
-            lambda w: neg_ens_auc(w, o_list, j), w0,
-            method='Nelder-Mead',
-            options={'maxiter': 20000, 'xatol': 1e-9, 'fatol': 1e-9}
-        )
-        wc = np.abs(res.x) / (np.abs(res.x).sum() + 1e-9)
-        auc_c = -neg_ens_auc(wc, o_list, j)
-        if auc_c > best_auc_val:
-            best_auc_val, best_weights = auc_c, wc
+    # Start with best solo model
+    solo_aucs = [safe_auc(y_h, o[:, j]) for o in o_list]
+    best_idx = int(np.argmax(solo_aucs))
+    
+    # Grid search over top-3 models with steps of 0.05
+    top3 = np.argsort(solo_aucs)[-3:][::-1]
+    best_auc_val = solo_aucs[best_idx]
+    best_weights = np.zeros(len(names))
+    best_weights[best_idx] = 1.0
+    
+    # Try all pairs/triples of top-3 with grid
+    for w1 in np.arange(0.1, 1.0, 0.05):
+        for w2 in np.arange(0.0, 1.0 - w1 + 0.01, 0.05):
+            w3 = 1.0 - w1 - w2
+            if w3 < 0: continue
+            w = np.zeros(len(names))
+            w[top3[0]] = w1
+            if len(top3) > 1: w[top3[1]] = w2
+            if len(top3) > 2: w[top3[2]] = w3
+            w = w / w.sum()
+            pred = sum(wi * o[:, j] for wi, o in zip(w, o_list))
+            auc_val = safe_auc(y_h, pred)
+            if auc_val > best_auc_val:
+                best_auc_val = auc_val
+                best_weights = w.copy()
     
     best_w.append(best_weights)
-    wstr = '  '.join(f'{n}:{w:.3f}' for n, w in zip(names, best_weights))
+    nz = [(n, w) for n, w in zip(names, best_weights) if w > 0.01]
+    wstr = '  '.join(f'{n}:{w:.3f}' for n, w in nz)
     print(f"  h={h}h: {wstr}  AUC={best_auc_val:.4f}")
 
 best_w = np.array(best_w)
@@ -570,7 +577,7 @@ for j in range(4):
 
 ma_ens, pa_ens = eval_auc(y_time, y_event, ens_oof)
 ml_ens, pl_ens = eval_ll(y_time, y_event, ens_oof)
-print(f"\nWeighted ensemble OOF: AUC={ma_ens:.4f} [{', '.join(f'{a:.3f}' for a in pa_ens)}]  LL={ml_ens:.4f}")
+print(f"\nGreedy ensemble OOF: AUC={ma_ens:.4f} [{', '.join(f'{a:.3f}' for a in pa_ens)}]  LL={ml_ens:.4f}")
 
 
 # ─── CALIBRATION ─────────────────────────────────────────────────────────────
